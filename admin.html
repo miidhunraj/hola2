@@ -450,7 +450,7 @@ const FORMS = {
     <label>Description</label><textarea id="f_desc" rows="2">${esc(p?.desc||"")}</textarea>
     <label>Ingredients (comma separated)</label><input id="f_ing" value="${esc((p?.ingredients||[]).join(", "))}">
     <label>Allergens (comma separated)</label><input id="f_alg" value="${esc((p?.allergens||[]).join(", "))}">
-    <label>Occasions (comma separated)</label><input id="f_occ" value="${esc((p?.occasions||[]).join(", "))}"><label>Mood tags (comma separated; use the exact mood names above)</label><input id="f_moods" value="${esc((p?.occasions||[]).filter(x=>["Chocolate lover","Feeling happy","Need comfort","Celebration","Study boost","Gift someone"].includes(x)).join(", "))}" placeholder="Chocolate lover, Need comfort">
+    <label>Occasions (comma separated)</label><input id="f_occ" value="${esc((p?.occasions||[]).filter(x=>!((Array.isArray(D.settings.moods)&&D.settings.moods.length?D.settings.moods.map(m=>m.name):["Chocolate lover","Feeling happy","Need comfort","Celebration","Study boost","Gift someone"]).includes(x))).join(", "))}"><label>Mood tags (comma separated; use the exact mood names above)</label><input id="f_moods" value="${esc((p?.occasions||[]).filter(x=>(Array.isArray(D.settings.moods)&&D.settings.moods.length?D.settings.moods.map(m=>m.name):["Chocolate lover","Feeling happy","Need comfort","Celebration","Study boost","Gift someone"]).includes(x)).join(", "))}" placeholder="Chocolate lover, Need comfort">
     <div class="f2" style="margin-top:12px"><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f_active" style="width:auto" ${p?.active!==false?"checked":""}> Visible on site</label>
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="f_out" style="width:auto" ${p?.sold_out?"checked":""}> Sold out</label></div>
     <button class="btn bp full" id="f_save" style="margin-top:16px">Save item</button>` }),
@@ -619,7 +619,8 @@ async function saveForm(){
     desc: val("f_desc"),
     ingredients: arr(val("f_ing")),
     allergens: arr(val("f_alg")),
-    occasions: arr(val("f_occ")),
+    // Store mood tags alongside occasions in the existing occasions column so they survive editing.
+    occasions: [...new Set([...arr(val("f_occ")), ...arr(val("f_moods"))])],
     active: chk("f_active"),
     sold_out: chk("f_out"),
     sort: editId
