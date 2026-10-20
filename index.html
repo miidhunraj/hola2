@@ -580,11 +580,18 @@ input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 4px color-
       <div class="row"><span>Subtotal</span><b id="subtotal">₹0</b></div>
       <div class="row"><span>Delivery (est.)</span><b id="deliveryFee">₹0</b></div>
       <div class="row big"><span>Estimated total</span><b id="grandTotal">₹0</b></div>
-      <div class="coupon-entry" style="display:flex;gap:8px;margin:12px 0;align-items:center;flex-wrap:wrap">
-        <label for="couponCode" style="width:100%;font-size:12px;margin:0">Have a coupon code?</label>
-        <input id="couponCode" type="text" maxlength="24" autocomplete="off" placeholder="Enter code" aria-label="Coupon code" style="flex:1;min-width:0;text-transform:uppercase">
-        <button class="btn btn-o" id="applyCoupon" type="button" style="min-height:44px">Apply</button>
-        <p class="tiny" id="couponMessage" role="status" style="width:100%;margin:0"></p>
+      <div class="coupon-entry" style="margin:10px 0">
+        <button class="coupon-toggle" id="couponToggle" type="button" aria-expanded="false" aria-controls="couponPanel" style="display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:10px 0;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer">
+          <span style="font-size:12px;font-weight:700">Have a coupon code?</span><span id="couponToggleIcon" aria-hidden="true">＋</span>
+        </button>
+        <div id="couponPanel" hidden>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="couponCode" type="text" maxlength="24" autocomplete="off" placeholder="Enter code" aria-label="Coupon code" style="flex:1;min-width:0;text-transform:uppercase">
+            <button class="btn btn-o" id="applyCoupon" type="button" style="min-height:44px;white-space:nowrap">Apply</button>
+          </div>
+          <p class="tiny" id="couponMessage" role="status" style="margin:7px 0 0"></p>
+        </div>
+        <div id="couponAppliedNote" class="tiny" hidden style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><span id="couponAppliedText"></span><button type="button" id="removeCoupon" class="btn btn-o" style="min-height:30px;padding:5px 10px">Remove</button></div>
       </div>
       <div class="row" id="discountRow" hidden><span>Coupon discount</span><b id="discountAmount">−₹0</b></div>
       <p class="tiny" style="margin:8px 0 12px">No online payment. Final charges confirmed on WhatsApp.</p>
@@ -696,7 +703,7 @@ input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 4px color-
   let cart = store.get("hbCart",[]);
   let favs = store.get("hbFavs",[]);
   let filter = "All", mood = "Chocolate lover", slideI = 0, autoT, toastT;
-  let couponRows = [], appliedCoupon = null, moodConfig = null;
+  let couponRows = [], appliedCoupon = null, moodConfig = null, moodShowcaseIds = [];
   const moodDefaults = [{name:"Chocolate lover",emoji:"🍫",description:"For serious chocolate cravings"},{name:"Feeling happy",emoji:"☺",description:"A little treat to celebrate the day"},{name:"Need comfort",emoji:"♡",description:"Something warm and comforting"},{name:"Celebration",emoji:"✦",description:"Make the moment sweeter"},{name:"Study boost",emoji:"☕",description:"A little focus fuel"},{name:"Gift someone",emoji:"🎁",description:"A sweet surprise for someone"}];
 
   const count = () => cart.reduce((s,i)=>s+i.qty,0);
@@ -782,7 +789,9 @@ input:focus,textarea:focus{border-color:var(--brand);box-shadow:0 0 0 4px color-
     if(!moods.some(x=>x.name===mood)) mood=moods[0]?.name||"Chocolate lover";
     $("#moodPills").innerHTML=moods.map(x=>`<button class="pill ${x.name===mood?"on":""}" data-mood="${esc(x.name)}" aria-pressed="${x.name===mood}">${esc(x.emoji||"♡")} ${esc(x.name)}</button>`).join("");
     const hits=products.filter(p=>(Array.isArray(p.m)?p.m:[]).includes(mood)).slice(0,3);
-    $("#moodList").innerHTML=hits.map(cardHTML).join("")||`<p class="lead">Nothing for that mood yet.</p>`;
+    const extras=(Array.isArray(moodShowcaseIds)?moodShowcaseIds:[]).map(id=>products.find(p=>String(p.id)===String(id))).filter(Boolean).filter(p=>!hits.some(h=>String(h.id)===String(p.id))).slice(0,6);
+    const featured=[...hits,...extras];
+    $("#moodList").innerHTML=featured.map(cardHTML).join("")||`<p class="lead">Nothing for that mood yet. Check back soon for more brownies.</p>`;
     attachSwipes(); reveal();
   }
   
@@ -838,6 +847,12 @@ function renderCart(){
   $("#discountAmount").textContent = appliedCoupon?.type === "shipping" ? "Free delivery" : "−"+money(couponDiscount);
   $("#grandTotal").textContent = money(Math.max(0,s-couponDiscount) + d);
   if($("#couponCode") && appliedCoupon && $("#couponCode").value !== appliedCoupon.code) $("#couponCode").value=appliedCoupon.code;
+  const couponToggle=$("#couponToggle"), couponPanel=$("#couponPanel"), appliedNote=$("#couponAppliedNote");
+  if(couponToggle && couponPanel && appliedNote){
+    appliedNote.hidden=!appliedCoupon;
+    if(appliedCoupon){ couponPanel.hidden=true; couponToggle.hidden=true; $("#couponAppliedText").textContent=`${appliedCoupon.code} applied${appliedCoupon.type==="percent"?` · ${Number(appliedCoupon.value)}% off`:" · free delivery"}`; }
+    else { couponToggle.hidden=false; couponPanel.hidden=!couponToggle.dataset.open; couponToggle.setAttribute("aria-expanded",String(!couponPanel.hidden)); $("#couponToggleIcon").textContent=couponPanel.hidden?"＋":"−"; }
+  }
   $("#freeBar").style.width = Math.min(100, (s / FREE_OVER) * 100) + "%";
   $("#freeNote").textContent = !visibleCart.length
     ? ""
@@ -1172,6 +1187,30 @@ function renderCart(){
   $("#tabBox").onclick=()=>{ openSheet("cartSheet"); vib(8); };
   $("#miniBtn").onclick=()=>openSheet("cartSheet");
   $("#checkoutBtn").onclick=()=>{ if(!cart.length) return; closeSheet("cartSheet"); setTimeout(()=>openSheet("orderSheet"),380); };
+  $("#couponToggle").onclick=()=>{const panel=$("#couponPanel"),toggle=$("#couponToggle");const open=panel.hidden;panel.hidden=!open;toggle.dataset.open=open?"1":"";toggle.setAttribute("aria-expanded",String(open));$("#couponToggleIcon").textContent=open?"−":"＋";if(open)$("#couponCode").focus();};
+  function applyCouponCode(){
+    const input=$("#couponCode"), message=$("#couponMessage"), btn=$("#applyCoupon");
+    const code=String(input?.value||"").trim().toUpperCase();
+    if(!code){message.textContent="Enter a coupon code first.";return;}
+    const now=Date.now();
+    const c=couponRows.find(x=>String(x.code||x.id||"").trim().toUpperCase()===code && x.active!==false && (!x.starts_at||!Number.isFinite(new Date(x.starts_at).getTime())||new Date(x.starts_at).getTime()<=now) && (!x.ends_at||!Number.isFinite(new Date(x.ends_at).getTime())||new Date(x.ends_at).getTime()>=now));
+    if(!c){message.textContent="That code is invalid, inactive, or expired.";trackEvent("couponAttempts",code);return;}
+    const min=Number(c.min_order||0);
+    if(sub()<min){message.textContent=`Add ${money(min-sub())} more to use this code.`;return;}
+    const type=String(c.type||"percent").toLowerCase();
+    const value=Number(c.value??c.discount??0);
+    if(type==="percent"&&(!(value>0)||value>100)){message.textContent="This coupon has an invalid discount. Please contact the store.";return;}
+    if(type!=="percent"&&type!=="shipping"){message.textContent="This coupon type is not supported.";return;}
+    appliedCoupon={code,type,value,min_order:min};
+    trackEvent("couponUsage",code);
+    if(message)message.textContent="";
+    if(btn){btn.disabled=false;btn.textContent="Apply";}
+    renderCart();
+    toast(type==="shipping"?"Free delivery coupon applied":"Coupon applied successfully");
+  }
+  $("#applyCoupon").onclick=applyCouponCode;
+  $("#couponCode").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();applyCouponCode();}});
+  $("#removeCoupon").onclick=()=>{appliedCoupon=null;$("#couponCode").value="";$("#couponMessage").textContent="";$("#couponToggle").dataset.open="";renderCart();};
   $("#tabSurprise").onclick=$("#surpriseBtn").onclick=()=>surprise(true);
   $("#lightbox").onclick=e=>{ if(e.target.id==="lightbox"||e.target.closest("[data-close]")){ $("#lightbox").hidden=true; document.body.classList.remove("locked"); } };
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeAll(); });
@@ -1283,7 +1322,9 @@ function renderCart(){
       if (!st || typeof st !== "object") return;
       const clean = v => (typeof v === "string" ? v.trim() : "");
       const title = clean(st.heroTitle), sub = clean(st.heroSub);
-      if(Array.isArray(st.moods)) { moodConfig=st.moods; renderMoods(); }
+      if(Array.isArray(st.moods)) moodConfig=st.moods;
+      if(Array.isArray(st.moodShowcaseIds)) moodShowcaseIds=st.moodShowcaseIds;
+      renderMoods();
       const now=Date.now(), promoStart=st.bannerStartsAt?new Date(st.bannerStartsAt).getTime():0, promoEnd=st.bannerEndsAt?new Date(st.bannerEndsAt).getTime():Infinity;
       if(clean(st.heroImage)){ const heroImg=$("#heroImg"); if(heroImg) heroImg.src=clean(st.heroImage); }
       if(st.bannerStartsAt||st.bannerEndsAt){if(promoStart>now||promoEnd<now){const badge=$("#heroBadge");if(badge)badge.hidden=true;}else{const badge=$("#heroBadge");if(badge)badge.hidden=false;}}

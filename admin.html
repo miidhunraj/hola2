@@ -5,7 +5,6 @@
 <meta charset="UTF-8">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="manifest" href="manifest.json">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#2B1714">
 <link rel="manifest" href="admin-manifest.json">
@@ -248,7 +247,7 @@ window.addEventListener("hb:session-expired", () => {
 });
 
 /* ---------- boot ---------- */
-const TABS = [["dashboard","Overview"],["products","Menu"],["categories","Categories"],["orders","Orders"],["coupons","Coupons"],["gallery","Gallery"],["reviews","Reviews"],["settings","Store"]];
+const TABS = [["dashboard","Overview"],["products","Menu"],["categories","Categories"],["orders","Orders"],["coupons","Coupons"],["gallery","Gallery"],["reviews","Reviews"],["settings","Store"],["analytics","Analytics"],["more","More"]];
 async function boot(){
   try {
     D.products = await list("products"); D.categories = await list("categories");
@@ -285,6 +284,8 @@ function render(){
   if(tab==="gallery") return v.innerHTML = viewGallery();
   if(tab==="reviews") return v.innerHTML = viewReviews();
   if(tab==="settings") return v.innerHTML = viewSettings();
+  if(tab==="analytics") return v.innerHTML = viewAnalytics();
+  if(tab==="more") return v.innerHTML = viewMore();
   tab="dashboard"; v.innerHTML=viewDashboard();
 }
 
@@ -397,7 +398,6 @@ function viewReviews(){
 }
 function viewSettings(){
   const s = D.settings;
-  setTimeout(renderAnalytics,0);
   const deliveryFee = s.deliveryFee ?? CONFIG.DELIVERY;
   const freeDeliveryOver = s.freeDeliveryOver ?? CONFIG.FREE_OVER;
   const whatsapp = s.whatsapp ?? CONFIG.WHATSAPP;
@@ -423,11 +423,20 @@ function viewSettings(){
       <p class="muted">Edit the mood labels and emoji shown on the homepage. Product recommendations use each product's mood tags; legacy products without tags get sensible defaults.</p>
       <div id="moodEditor">${(Array.isArray(s.moods)&&s.moods.length?s.moods:[{name:"Chocolate lover",emoji:"🍫",description:"For serious chocolate cravings"},{name:"Feeling happy",emoji:"☺",description:"A little treat to celebrate the day"},{name:"Need comfort",emoji:"♡",description:"Something warm and comforting"},{name:"Celebration",emoji:"✦",description:"Make the moment sweeter"},{name:"Study boost",emoji:"☕",description:"A little focus fuel"},{name:"Gift someone",emoji:"🎁",description:"A sweet surprise for someone"}]).map((m,i)=>`<div class="mood-editor" style="margin:10px 0"><input data-mood-name="${i}" value="${esc(m.name||"")}" aria-label="Mood name"><input data-mood-emoji="${i}" value="${esc(m.emoji||"♡")}" aria-label="Mood emoji"><input class="mood-desc" data-mood-desc="${i}" value="${esc(m.description||"")}" aria-label="Mood description" placeholder="Short description"></div>`).join("")}</div>
       <button class="btn bp full" id="saveMoods" style="margin-top:10px">Save moods</button></div>
-    <div class="panel"><h2>Dashboard analytics</h2><p class="muted">Browser-recorded activity on this device. WhatsApp clicks and coupon attempts are counted; sales totals require confirmed order records.</p><div class="stats"><div class="stat"><b id="aWa">—</b><span>WhatsApp order clicks</span></div><div class="stat"><b id="aCoupons">—</b><span>Coupon applications</span></div><div class="stat"><b id="aMood">—</b><span>Popular mood</span></div><div class="stat"><b id="aProduct">—</b><span>Most viewed product*</span></div></div><p class="muted">*Product view counts are available for future tracked views; analytics are device-local until a secure server-side event table is added.</p></div>
-    <div class="panel"><div class="top"><h2>Change history & backups</h2><button class="btn bo sm" id="exportBackup" style="margin-left:auto">Export backup</button></div><p class="muted">A local history of Store settings snapshots on this browser. Export a JSON backup before major edits. Product/coupon history requires server-side audit storage to be shared between devices.</p><div id="historyList"></div></div>
     <div class="panel"><h2>Connection</h2>
       <p class="muted">${live()?"Supabase connected — changes sync to every device.":"Local mode — data stays on this device. Add Supabase keys in data.js for cloud sync."}</p>
       <p class="muted" style="margin-top:8px">Current delivery ${money(deliveryFee)} · Free over ${money(freeDeliveryOver)} · WhatsApp ${esc(whatsapp)}</p></div>`;
+}
+
+function viewAnalytics(){
+  setTimeout(renderAnalytics,0);
+  return `<div class="dashboard-head"><div><h1>Analytics</h1><p>Store activity recorded on this device.</p></div><button class="btn bo sm" id="exportBackup">Export backup</button></div>
+    <div class="panel"><h2>Customer activity</h2><p class="muted">These counts are browser-local. Confirmed sales analytics require order records from the backend.</p><div class="stats"><div class="stat"><b id="aWa">—</b><span>WhatsApp order clicks</span></div><div class="stat"><b id="aCoupons">—</b><span>Coupon applications</span></div><div class="stat"><b id="aMood">—</b><span>Popular mood</span></div><div class="stat"><b id="aProduct">—</b><span>Most viewed product</span></div></div></div>
+    <div class="panel"><div class="top"><h2>Change history & backups</h2><button class="btn bo sm" id="exportBackup2" style="margin-left:auto">Export JSON backup</button></div><p class="muted">Local snapshots saved on this browser. Export a backup before major edits.</p><div id="historyList"></div></div>`;
+}
+function viewMore(){
+  const selected=Array.isArray(D.settings.moodShowcaseIds)?D.settings.moodShowcaseIds.map(String):[];
+  return `<div class="panel"><h2>More brownies on the homepage</h2><p class="muted">Choose products to feature in the brownie mood showcase. Product photos come from each selected menu item's image.</p><div class="stack" id="moodShowcaseList">${(D.products||[]).map(p=>`<label class="row" style="display:flex;align-items:center;gap:10px"><input type="checkbox" data-showcase-product="${esc(p.id)}" ${selected.includes(String(p.id))?"checked":""} style="width:18px;height:18px;flex:0 0 auto"><img src="${esc(p.img||"")}" alt="" loading="lazy" style="width:56px;height:56px;object-fit:cover;border-radius:10px" onerror="this.style.visibility='hidden'"><span class="g"><b>${esc(p.name)}</b><small>${money(p.price)} · ${esc(p.category||"")}</small></span></label>`).join("")||`<p class="empty">Add menu products first.</p>`}</div><button class="btn bp full" id="saveMoodShowcase" style="margin-top:14px">Save homepage brownie picks</button></div>`;
 }
 
 /* ---------- forms ---------- */
@@ -672,6 +681,11 @@ async function saveForm(){
 
 // Mood editor, basic dashboard telemetry, and installable admin PWA.
 document.addEventListener("click",async e=>{
+  if(e.target.closest("#saveMoodShowcase")){
+    try{const ids=[...document.querySelectorAll("[data-showcase-product]:checked")].map(el=>el.dataset.showcaseProduct);const next={...D.settings,moodShowcaseIds:ids};await save("settings",next);D.settings=await list("settings");toast("Homepage brownie picks saved");}
+    catch(err){alert("Could not save homepage brownie picks: "+err.message);}
+  }
+  if(e.target.closest("#exportBackup2")){const b=document.querySelector("#exportBackup");if(b)b.click();else{const payload={exportedAt:new Date().toISOString(),settings:D.settings,products:D.products,categories:D.categories,coupons:D.coupons,history:JSON.parse(localStorage.getItem("hbAdminHistory")||"[]")};const blob=new Blob([JSON.stringify(payload,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="hola-brownie-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}}
   if(e.target.closest("#saveMoods")){
     try{const rows=[...document.querySelectorAll("[data-mood-name]")].map((el,i)=>({name:el.value.trim(),emoji:document.querySelector(`[data-mood-emoji="${i}"]`)?.value.trim()||"♡",description:document.querySelector(`[data-mood-desc="${i}"]`)?.value.trim()||""})).filter(m=>m.name);if(!rows.length)throw new Error("Add at least one mood.");if(new Set(rows.map(m=>m.name.toLowerCase())).size!==rows.length)throw new Error("Mood names must be unique.");const next={...D.settings,moods:rows};await save("settings",next);D.settings=await list("settings");render();toast("Moods saved");}catch(err){alert("Could not save moods: "+err.message);}
   }
